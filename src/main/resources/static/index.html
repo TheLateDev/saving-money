@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#15803d">
+    <meta name="description" content="Public single-page savings tracker with random buckets, shared total, history, and Excel export.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Saving Money">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <title>Saving Money</title>
+    <style>
+        :root {
+            --bg: #f3f6f4;
+            --surface: #ffffff;
+            --surface-soft: #f8faf9;
+            --border: #dfe6e1;
+            --text: #111827;
+            --text-muted: #52606d;
+            --primary: #15803d;
+            --primary-hover: #166534;
+            --primary-soft: #e6f4ec;
+            --danger: #b91c1c;
+            --danger-soft: #fef2f2;
+            --danger-border: #fca5a5;
+            --accent: #0f172a;
+            --accent-hover: #1e293b;
+            --shadow: 0 10px 30px rgba(15, 41, 28, 0.08);
+            --shadow-sm: 0 4px 12px rgba(15, 41, 28, 0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            min-height: 100vh;
+            min-height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button,
+        input {
+            touch-action: manipulation;
+        }
+
+        /* Offline Banner */
+        .offline-banner {
+            display: none;
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            line-height: 1.35;
+            text-align: center;
+        }
+
+        .offline-banner.show {
+            display: block;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 480px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            padding: 28px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 1. Heading */
+        .app-header {
+            text-align: center;
+        }
+
+        .app-header h1 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--text);
+        }
+
+        /* 2. Total Savings Counter */
+        .total-card {
+            background: var(--primary-soft);
+            border: 1px solid #cce7d6;
+            border-radius: 16px;
+            padding: 18px 20px;
+            text-align: center;
+        }
+
+        .total-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--primary-hover);
+            margin-bottom: 6px;
+        }
+
+        .total-amount {
+            font-size: 2.25rem;
+            font-weight: 800;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+            line-height: 1.1;
+        }
+
+        /* 3. Random Amount Display Card */
+        .number-card {
+            background: var(--surface-soft);
+            border: 2px solid var(--border);
+            border-radius: 20px;
+            padding: 36px 20px;
+            text-align: center;
+            box-shadow: var(--shadow-sm);
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .number-card.has-value {
+            border-color: #86efac;
+            background: #f2fbf5;
+        }
+
+        .number-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .number-value {
+            font-size: 4rem;
+            font-weight: 800;
+            color: var(--primary);
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+            transition: transform 0.15s ease;
+        }
+
+        .number-value.pop {
+            transform: scale(1.08);
+        }
+
+        /* 4. ADD Button */
+        .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn {
+            appearance: none;
+            width: 100%;
+            border: none;
+            border-radius: 14px;
+            padding: 15px 18px;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+        }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .btn-add {
+            background: var(--accent);
+            color: #ffffff;
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+        }
+
+        .btn-add:hover:not(:disabled) {
+            background: var(--accent-hover);
+        }
+
+        .btn-add:disabled {
+            background: #cbd5e1;
+            color: #64748b;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* Inline notification */
+        .toast {
+            display: none;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            line-height: 1.4;
+            text-align: center;
+        }
+
+        .toast.show {
+            display: block;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .toast.success {
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+            border: 1px solid #86efac;
+        }
+
+        .toast.error {
+            background: var(--danger-soft);
+            color: var(--danger);
+            border: 1px solid var(--danger-border);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 5. Three Clickable Savings Buckets */
+        .buckets {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            padding-top: 4px;
+        }
+
+        .bucket {
+            appearance: none;
+            background: var(--surface-soft);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            padding: 14px 8px;
+            text-align: center;
+            cursor: pointer;
+            font-family: inherit;
+            color: inherit;
+            transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+        }
+
+        .bucket:hover:not(:disabled) {
+            border-color: var(--primary);
+            background: #f2fbf5;
+        }
+
+        .bucket:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .bucket:focus-visible {
+            outline: 3px solid rgba(21, 128, 61, 0.35);
+            outline-offset: 2px;
+        }
+
+        .bucket:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .bucket.selected {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+            box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.18);
+        }
+
+        .bucket-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--text);
+            line-height: 1.15;
+            margin-bottom: 4px;
+        }
+
+        .bucket.selected .bucket-title {
+            color: var(--primary-hover);
+        }
+
+        .bucket-range {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .bucket.selected .bucket-range {
+            color: var(--primary-hover);
+        }
+
+        /* History trigger button */
+        .btn-history {
+            background: var(--surface-soft);
+            color: var(--text);
+            border: 1.5px solid var(--border);
+            font-size: 0.95rem;
+            padding: 13px 16px;
+        }
+
+        .btn-history:hover:not(:disabled) {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+        }
+
+        /* History Modal / Popup */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(2px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+            animation: fadeIn 0.18s ease;
+        }
+
+        .modal {
+            width: 100%;
+            max-width: 640px;
+            max-height: 90vh;
+            max-height: 90dvh;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-header h2 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--text);
+        }
+
+        .modal-close {
+            appearance: none;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            width: 36px;
+            height: 36px;
+            font-size: 1.4rem;
+            line-height: 1;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .modal-close:hover {
+            background: var(--danger-soft);
+            border-color: var(--danger-border);
+            color: var(--danger);
+        }
+
+        .modal-body {
+            padding: 16px 20px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .summary-box {
+            background: var(--primary-soft);
+            border: 1px solid #cce7d6;
+            border-radius: 12px;
+            padding: 12px 14px;
+            text-align: center;
+        }
+
+        .summary-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--primary-hover);
+            margin-bottom: 4px;
+        }
+
+        .summary-value {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .btn-excel {
+            width: 100%;
+            background: var(--primary);
+            color: #ffffff;
+            padding: 13px 16px;
+            font-size: 0.95rem;
+            min-height: 46px;
+        }
+
+        .btn-excel:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .history-status {
+            display: none;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .history-status.show {
+            display: block;
+        }
+
+        .history-status.error {
+            background: var(--danger-soft);
+            color: var(--danger);
+            border: 1px solid var(--danger-border);
+        }
+
+        .history-status.success {
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+            border: 1px solid #86efac;
+        }
+
+        .table-wrap {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow-x: auto;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            flex: 1;
+            min-height: 220px;
+            max-height: 55vh;
+            max-height: 55dvh;
+            background: var(--surface);
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            min-width: 320px;
+        }
+
+        .history-table thead th {
+            position: sticky;
+            top: 0;
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 10px 12px;
+            border-bottom: 1px solid #cce7d6;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .history-table thead th.col-amount,
+        .history-table tbody td.col-amount {
+            text-align: right;
+        }
+
+        .history-table thead th.col-center,
+        .history-table tbody td.col-center {
+            text-align: center;
+        }
+
+        .history-table tbody td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #eef2f0;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .history-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .history-table tbody tr:hover {
+            background: var(--surface-soft);
+        }
+
+        .bucket-pill {
+            display: inline-block;
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+
+        .btn-delete-row {
+            appearance: none;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            width: 32px;
+            height: 32px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            line-height: 1;
+            color: #94a3b8;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-delete-row:hover:not(:disabled) {
+            background: var(--danger-soft);
+            border-color: var(--danger-border);
+            color: var(--danger);
+        }
+
+        .btn-delete-row:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .history-state {
+            padding: 28px 16px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        @media (max-width: 520px) {
+            .modal-backdrop {
+                padding: 10px;
+                align-items: flex-end;
+            }
+
+            .modal {
+                max-height: 92dvh;
+                border-radius: 20px 20px 16px 16px;
+            }
+
+            .modal-header,
+            .modal-body {
+                padding-left: 14px;
+                padding-right: 14px;
+            }
+
+            .table-wrap {
+                max-height: 60dvh;
+            }
+        }
+
+        /* Desktop comfort scaling */
+        @media (min-width: 640px) {
+            .app {
+                padding: 36px 32px;
+                gap: 24px;
+            }
+
+            .app-header h1 {
+                font-size: 2rem;
+            }
+
+            .total-amount {
+                font-size: 2.5rem;
+            }
+
+            .number-card {
+                padding: 44px 24px;
+            }
+
+            .number-value {
+                font-size: 4.5rem;
+            }
+
+            .bucket {
+                padding: 18px 12px;
+            }
+
+            .bucket-title {
+                font-size: 1.75rem;
+            }
+
+            .bucket-range {
+                font-size: 0.85rem;
+            }
+        }
+
+        /* Small mobile polish (320px - 390px) */
+        @media (max-width: 390px) {
+            body {
+                padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+            }
+
+            .app {
+                padding: 22px 16px;
+                border-radius: 20px;
+                gap: 16px;
+            }
+
+            .number-card {
+                padding: 28px 16px;
+            }
+
+            .number-value {
+                font-size: 3.4rem;
+            }
+
+            .bucket {
+                padding: 13px 6px;
+                min-height: 68px;
+            }
+
+            .bucket-title {
+                font-size: 1.4rem;
+            }
+
+            .bucket-range {
+                font-size: 0.72rem;
+            }
+        }
+
+        @media (max-width: 340px) {
+            body {
+                padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+            }
+
+            .app {
+                padding: 18px 12px;
+                border-radius: 18px;
+                gap: 14px;
+            }
+
+            .app-header h1 {
+                font-size: 1.5rem;
+            }
+
+            .total-amount {
+                font-size: 1.95rem;
+            }
+
+            .number-card {
+                padding: 22px 12px;
+            }
+
+            .number-value {
+                font-size: 2.9rem;
+            }
+
+            .btn {
+                padding: 13px 14px;
+                font-size: 0.95rem;
+                min-height: 48px;
+            }
+
+            .buckets {
+                gap: 6px;
+            }
+
+            .bucket {
+                padding: 11px 4px;
+                border-radius: 12px;
+                min-height: 64px;
+            }
+
+            .bucket-title {
+                font-size: 1.25rem;
+            }
+
+            .bucket-range {
+                font-size: 0.66rem;
+                letter-spacing: -0.01em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <header class="app-header">
+            <h1>Saving Money</h1>
+        </header>
+
+        <div class="offline-banner" id="offlineBanner" role="alert" aria-live="assertive">
+            You are offline. Connect to the internet to save or load live savings.
+        </div>
+
+        <section class="total-card" aria-label="Total Savings">
+            <div class="total-label">Total Savings</div>
+            <div class="total-amount" id="totalSavings">₹0</div>
+        </section>
+
+        <section class="number-card" id="randomCard" aria-label="Random Amount">
+            <div class="number-label">Random Amount</div>
+            <div class="number-value" id="randomAmount">₹??</div>
+        </section>
+
+        <section class="actions" aria-label="Actions">
+            <button type="button" class="btn btn-add" id="addBtn" disabled>ADD</button>
+            <div class="toast" id="notification" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="buckets" aria-label="Savings Buckets">
+            <button
+                type="button"
+                class="bucket"
+                id="bucket10"
+                data-min="1"
+                data-max="10"
+                data-label="1-10"
+                aria-pressed="false"
+            >
+                <span class="bucket-title">10</span><br>
+                <span class="bucket-range">₹1–₹10</span>
+            </button>
+            <button
+                type="button"
+                class="bucket"
+                id="bucket20"
+                data-min="11"
+                data-max="20"
+                data-label="11-20"
+                aria-pressed="false"
+            >
+                <span class="bucket-title">20</span><br>
+                <span class="bucket-range">₹11–₹20</span>
+            </button>
+            <button
+                type="button"
+                class="bucket"
+                id="bucket30"
+                data-min="21"
+                data-max="30"
+                data-label="21-30"
+                aria-pressed="false"
+            >
+                <span class="bucket-title">30</span><br>
+                <span class="bucket-range">₹21–₹30</span>
+            </button>
+        </section>
+
+        <button type="button" class="btn btn-history" id="historyBtn">View History</button>
+    </main>
+
+    <!-- Savings History Modal (Single-Page Popup) -->
+    <div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="historyModalTitle">Savings History</h2>
+                <button type="button" class="modal-close" id="closeHistoryBtn" aria-label="Close history">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="summary-grid">
+                    <div class="summary-box">
+                        <div class="summary-label">Transactions</div>
+                        <div class="summary-value" id="historyCount">0</div>
+                    </div>
+                    <div class="summary-box">
+                        <div class="summary-label">Total Savings</div>
+                        <div class="summary-value" id="historyTotal">₹0</div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-excel" id="downloadExcelBtn">Download Excel</button>
+
+                <div class="history-status" id="historyStatus" role="status" aria-live="polite"></div>
+
+                <div class="table-wrap" id="historyTableWrap">
+                    <div class="history-state" id="historyState">Loading history...</div>
+                    <table class="history-table" id="historyTable" hidden>
+                        <thead>
+                            <tr>
+                                <th class="col-center">ID</th>
+                                <th class="col-center">Date</th>
+                                <th class="col-center">Bucket</th>
+                                <th class="col-amount">Amount</th>
+                                <th class="col-center" aria-label="Remove"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const API_BASE = "/api/savings";
+
+            const totalSavingsEl = document.getElementById("totalSavings");
+            const offlineBannerEl = document.getElementById("offlineBanner");
+            const randomCard = document.getElementById("randomCard");
+            const randomAmountEl = document.getElementById("randomAmount");
+            const addBtn = document.getElementById("addBtn");
+            const notificationEl = document.getElementById("notification");
+            const bucketButtons = document.querySelectorAll(".bucket");
+
+            let selectedAmount = null;
+            let selectedBucketLabel = null;
+            let isSaving = false;
+            let toastTimer = null;
+
+            function isOffline() {
+                return typeof navigator !== "undefined" && navigator.onLine === false;
+            }
+
+            function syncAddButtonState() {
+                if (isSaving) {
+                    addBtn.disabled = true;
+                    return;
+                }
+                addBtn.disabled = isOffline() || selectedAmount === null || selectedBucketLabel === null;
+            }
+
+            function updateOfflineBanner() {
+                if (!offlineBannerEl) {
+                    return;
+                }
+                if (isOffline()) {
+                    offlineBannerEl.classList.add("show");
+                    addBtn.disabled = true;
+                } else {
+                    offlineBannerEl.classList.remove("show");
+                    syncAddButtonState();
+                }
+            }
+
+            function generateRandomInRange(min, max) {
+                return Math.floor(Math.random() * (max - min + 1)) + min;
+            }
+
+            function formatRupees(value) {
+                const num = Number(value);
+                if (!Number.isFinite(num)) {
+                    return "₹0";
+                }
+                return "₹" + num.toLocaleString("en-IN");
+            }
+
+            function showNotification(message, type) {
+                if (toastTimer) {
+                    clearTimeout(toastTimer);
+                    toastTimer = null;
+                }
+                notificationEl.textContent = message;
+                notificationEl.className = "toast show " + (type === "error" ? "error" : "success");
+
+                if (type !== "error") {
+                    toastTimer = setTimeout(function () {
+                        notificationEl.classList.remove("show");
+                    }, 3500);
+                }
+            }
+
+            function hideNotification() {
+                if (toastTimer) {
+                    clearTimeout(toastTimer);
+                    toastTimer = null;
+                }
+                notificationEl.className = "toast";
+                notificationEl.textContent = "";
+            }
+
+            function setBucketsDisabled(disabled) {
+                bucketButtons.forEach(function (btn) {
+                    btn.disabled = disabled;
+                });
+            }
+
+            function clearBucketSelection() {
+                bucketButtons.forEach(function (btn) {
+                    btn.classList.remove("selected");
+                    btn.setAttribute("aria-pressed", "false");
+                });
+            }
+
+            function resetSelection() {
+                selectedAmount = null;
+                selectedBucketLabel = null;
+                randomAmountEl.textContent = "₹??";
+                randomCard.classList.remove("has-value");
+                addBtn.textContent = "ADD";
+                addBtn.disabled = true;
+                addBtn.removeAttribute("aria-busy");
+                clearBucketSelection();
+            }
+
+            async function parseJsonSafely(response) {
+                try {
+                    return await response.json();
+                } catch (_) {
+                    return null;
+                }
+            }
+
+            async function fetchTotalSavings() {
+                const response = await fetch(API_BASE + "/total", {
+                    method: "GET",
+                    cache: "no-store",
+                    headers: { "Accept": "application/json" }
+                });
+
+                const data = await parseJsonSafely(response);
+                if (!response.ok) {
+                    const message = (data && data.message) || "Failed to load total savings from the server.";
+                    throw new Error(message);
+                }
+
+                const total = data && typeof data.total === "number" ? data.total : 0;
+                totalSavingsEl.textContent = formatRupees(total);
+                return total;
+            }
+
+            async function loadInitialTotal() {
+                try {
+                    await fetchTotalSavings();
+                } catch (err) {
+                    showNotification(
+                        "Unable to load total savings. Please make sure the backend server is running.",
+                        "error"
+                    );
+                }
+            }
+
+            bucketButtons.forEach(function (button) {
+                button.addEventListener("click", function () {
+                    if (isSaving) {
+                        return;
+                    }
+
+                    const min = Number(button.dataset.min);
+                    const max = Number(button.dataset.max);
+                    const bucketLabel = button.dataset.label;
+
+                    const value = generateRandomInRange(min, max);
+                    selectedAmount = value;
+                    selectedBucketLabel = bucketLabel;
+
+                    hideNotification();
+                    clearBucketSelection();
+                    button.classList.add("selected");
+                    button.setAttribute("aria-pressed", "true");
+
+                    randomAmountEl.textContent = "₹" + value;
+                    randomCard.classList.add("has-value");
+                    randomAmountEl.classList.remove("pop");
+                    void randomAmountEl.offsetWidth;
+                    randomAmountEl.classList.add("pop");
+                    setTimeout(function () {
+                        randomAmountEl.classList.remove("pop");
+                    }, 150);
+
+                    addBtn.textContent = "ADD";
+                    syncAddButtonState();
+                    if (isOffline()) {
+                        showNotification(
+                            "You are offline. ₹" + value + " cannot be saved until you reconnect to the internet.",
+                            "error"
+                        );
+                    }
+                });
+            });
+
+            addBtn.addEventListener("click", async function () {
+                if (isSaving || selectedAmount === null || selectedBucketLabel === null) {
+                    return;
+                }
+
+                if (isOffline()) {
+                    updateOfflineBanner();
+                    showNotification(
+                        "You are offline. ₹" + selectedAmount + " was NOT saved. Connect to the internet and try again.",
+                        "error"
+                    );
+                    return;
+                }
+
+                const amountToSave = selectedAmount;
+                const bucketToSave = selectedBucketLabel;
+
+                isSaving = true;
+                addBtn.disabled = true;
+                addBtn.textContent = "SAVING...";
+                addBtn.setAttribute("aria-busy", "true");
+                setBucketsDisabled(true);
+                hideNotification();
+
+                let saveSucceeded = false;
+
+                try {
+                    const response = await fetch(API_BASE, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Accept": "application/json"
+                        },
+                        body: JSON.stringify({
+                            amount: amountToSave,
+                            bucketLabel: bucketToSave
+                        })
+                    });
+
+                    const data = await parseJsonSafely(response);
+                    if (!response.ok || !data || data.success !== true) {
+                        const errorMessage = (data && data.message)
+                            ? data.message
+                            : "Could not save ₹" + amountToSave + ". Server returned status " + response.status + ".";
+                        throw new Error(errorMessage);
+                    }
+
+                    saveSucceeded = true;
+
+                    try {
+                        await fetchTotalSavings();
+                        resetSelection();
+                        showNotification("₹" + amountToSave + " added successfully!", "success");
+                    } catch (_) {
+                        resetSelection();
+                        showNotification(
+                            "₹" + amountToSave + " was saved, but the total could not be refreshed. Please reload the page.",
+                            "error"
+                        );
+                    }
+                } catch (err) {
+                    if (!saveSucceeded) {
+                        const offlineNow = isOffline();
+                        const isNetworkError = err instanceof TypeError || offlineNow;
+                        const message = offlineNow
+                            ? "You are offline. ₹" + amountToSave + " was NOT saved. Reconnect to try again."
+                            : isNetworkError
+                                ? "Backend is unavailable. ₹" + amountToSave + " was NOT saved. Please check the server and try again."
+                                : err.message;
+
+                        showNotification(message, "error");
+                        addBtn.textContent = "ADD";
+                        addBtn.removeAttribute("aria-busy");
+                        updateOfflineBanner();
+                        syncAddButtonState();
+                    }
+                } finally {
+                    isSaving = false;
+                    setBucketsDisabled(false);
+                    syncAddButtonState();
+                }
+            });
+
+            window.addEventListener("offline", function () {
+                updateOfflineBanner();
+                showNotification(
+                    "Connection lost. Saving is disabled until you are back online.",
+                    "error"
+                );
+            });
+
+            window.addEventListener("online", function () {
+                updateOfflineBanner();
+                hideNotification();
+                loadInitialTotal();
+            });
+
+            updateOfflineBanner();
+            if (!isOffline()) {
+                loadInitialTotal();
+            }
+
+            // ---- Savings History Modal & Excel Download ----
+            const historyBtn = document.getElementById("historyBtn");
+            const historyModal = document.getElementById("historyModal");
+            const closeHistoryBtn = document.getElementById("closeHistoryBtn");
+            const historyCountEl = document.getElementById("historyCount");
+            const historyTotalEl = document.getElementById("historyTotal");
+            const downloadExcelBtn = document.getElementById("downloadExcelBtn");
+            const historyStatusEl = document.getElementById("historyStatus");
+            const historyStateEl = document.getElementById("historyState");
+            const historyTableEl = document.getElementById("historyTable");
+            const historyTableBodyEl = document.getElementById("historyTableBody");
+
+            let isExporting = false;
+
+            function showHistoryStatus(message, type) {
+                historyStatusEl.textContent = message;
+                historyStatusEl.className = "history-status show " + (type === "error" ? "error" : "success");
+            }
+
+            function hideHistoryStatus() {
+                historyStatusEl.textContent = "";
+                historyStatusEl.className = "history-status";
+            }
+
+            function renderHistoryRows(entries) {
+                historyTableBodyEl.innerHTML = "";
+                const count = Array.isArray(entries) ? entries.length : 0;
+                const total = count > 0
+                    ? entries.reduce(function (sum, item) { return sum + (Number(item.amount) || 0); }, 0)
+                    : 0;
+
+                historyCountEl.textContent = String(count);
+                historyTotalEl.textContent = formatRupees(total);
+
+                if (count === 0) {
+                    historyTableEl.hidden = true;
+                    historyStateEl.hidden = false;
+                    historyStateEl.textContent = "No savings records yet. Click a bucket and ADD your first saving!";
+                    return;
+                }
+
+                entries.forEach(function (entry) {
+                    const tr = document.createElement("tr");
+
+                    const tdId = document.createElement("td");
+                    tdId.className = "col-center";
+                    tdId.textContent = entry.id != null ? String(entry.id) : "-";
+
+                    const tdDate = document.createElement("td");
+                    tdDate.className = "col-center";
+                    tdDate.textContent = entry.savedDate || "-";
+
+                    const tdBucket = document.createElement("td");
+                    tdBucket.className = "col-center";
+                    const pill = document.createElement("span");
+                    pill.className = "bucket-pill";
+                    pill.textContent = entry.bucketLabel || "-";
+                    tdBucket.appendChild(pill);
+
+                    const tdAmount = document.createElement("td");
+                    tdAmount.className = "col-amount";
+                    tdAmount.textContent = formatRupees(entry.amount);
+
+                    const tdAction = document.createElement("td");
+                    tdAction.className = "col-center";
+                    const deleteBtn = document.createElement("button");
+                    deleteBtn.type = "button";
+                    deleteBtn.className = "btn-delete-row";
+                    deleteBtn.textContent = "×";
+                    deleteBtn.title = "Delete entry #" + entry.id;
+                    deleteBtn.setAttribute("aria-label", "Delete entry " + entry.id);
+                    deleteBtn.addEventListener("click", function () {
+                        deleteHistoryEntry(entry.id, entry.amount, deleteBtn);
+                    });
+                    tdAction.appendChild(deleteBtn);
+
+                    tr.appendChild(tdId);
+                    tr.appendChild(tdDate);
+                    tr.appendChild(tdBucket);
+                    tr.appendChild(tdAmount);
+                    tr.appendChild(tdAction);
+                    historyTableBodyEl.appendChild(tr);
+                });
+
+                historyStateEl.hidden = true;
+                historyTableEl.hidden = false;
+            }
+
+            async function deleteHistoryEntry(id, amount, buttonEl) {
+                if (id == null) {
+                    return;
+                }
+
+                if (isOffline()) {
+                    updateOfflineBanner();
+                    showHistoryStatus("You are offline. Cannot delete entry until you reconnect.", "error");
+                    return;
+                }
+
+                buttonEl.disabled = true;
+                hideHistoryStatus();
+
+                try {
+                    const response = await fetch(API_BASE + "/" + encodeURIComponent(id), {
+                        method: "DELETE",
+                        cache: "no-store",
+                        headers: { "Accept": "application/json" }
+                    });
+
+                    const data = await parseJsonSafely(response);
+                    if (!response.ok || !data || data.success !== true) {
+                        const msg = (data && data.message) || "Failed to delete savings entry.";
+                        throw new Error(msg);
+                    }
+
+                    // Always refresh total and history directly from MySQL
+                    await Promise.all([fetchTotalSavings(), loadHistory()]);
+                    showHistoryStatus("Removed " + formatRupees(amount) + " successfully!", "success");
+                } catch (err) {
+                    buttonEl.disabled = false;
+                    const msg = err instanceof TypeError
+                        ? "Backend is unavailable. Entry was NOT deleted."
+                        : err.message;
+                    showHistoryStatus(msg, "error");
+                }
+            }
+
+            async function loadHistory() {
+                hideHistoryStatus();
+                historyTableEl.hidden = true;
+                historyStateEl.hidden = false;
+                historyStateEl.textContent = "Loading history...";
+
+                try {
+                    const response = await fetch(API_BASE + "/history", {
+                        method: "GET",
+                        cache: "no-store",
+                        headers: { "Accept": "application/json" }
+                    });
+
+                    const data = await parseJsonSafely(response);
+                    if (!response.ok) {
+                        const msg = (data && data.message) || "Failed to load savings history.";
+                        throw new Error(msg);
+                    }
+
+                    renderHistoryRows(Array.isArray(data) ? data : []);
+                } catch (err) {
+                    historyCountEl.textContent = "0";
+                    historyTotalEl.textContent = "₹0";
+                    historyTableEl.hidden = true;
+                    historyStateEl.hidden = false;
+                    historyStateEl.textContent = "Could not load savings history.";
+                    const msg = err instanceof TypeError
+                        ? "Backend is unavailable. Please make sure the server is running."
+                        : err.message;
+                    showHistoryStatus(msg, "error");
+                }
+            }
+
+            function openHistoryModal() {
+                historyModal.classList.add("open");
+                document.body.style.overflow = "hidden";
+                loadHistory();
+            }
+
+            function closeHistoryModal() {
+                historyModal.classList.remove("open");
+                document.body.style.overflow = "";
+                hideHistoryStatus();
+            }
+
+            historyBtn.addEventListener("click", openHistoryModal);
+            closeHistoryBtn.addEventListener("click", closeHistoryModal);
+
+            historyModal.addEventListener("click", function (event) {
+                if (event.target === historyModal) {
+                    closeHistoryModal();
+                }
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && historyModal.classList.contains("open")) {
+                    closeHistoryModal();
+                }
+            });
+
+            downloadExcelBtn.addEventListener("click", async function () {
+                if (isExporting) {
+                    return;
+                }
+
+                isExporting = true;
+                downloadExcelBtn.disabled = true;
+                downloadExcelBtn.textContent = "Downloading...";
+                hideHistoryStatus();
+
+                try {
+                    const response = await fetch(API_BASE + "/export", {
+                        method: "GET",
+                        cache: "no-store"
+                    });
+
+                    if (!response.ok) {
+                        const data = await parseJsonSafely(response);
+                        const msg = (data && data.message) || "Failed to generate Excel file.";
+                        throw new Error(msg);
+                    }
+
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = "savings_log.xlsx";
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    URL.revokeObjectURL(url);
+
+                    showHistoryStatus("Excel file (savings_log.xlsx) downloaded successfully!", "success");
+                } catch (err) {
+                    const msg = err instanceof TypeError
+                        ? "Backend is unavailable. Could not download Excel file."
+                        : err.message;
+                    showHistoryStatus(msg, "error");
+                } finally {
+                    isExporting = false;
+                    downloadExcelBtn.disabled = false;
+                    downloadExcelBtn.textContent = "Download Excel";
+                }
+            });
+
+            // Register PWA Service Worker
+            if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+                window.addEventListener("load", function () {
+                    navigator.serviceWorker.register("/sw.js").catch(function () {
+                        // Service worker registration requires HTTPS (or localhost)
+                    });
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
